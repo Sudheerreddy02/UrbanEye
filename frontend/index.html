@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>UrbanEye — AI Infrastructure Detection</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+:root{
+  --bg:#080b10;--surface:#0d1117;--card:#111820;--card2:#141d28;
+  --b1:#1e2a38;--b2:#243040;--b3:#2d3d52;
+  --text:#e8edf5;--muted:#6b7d94;--subtle:#3d5068;
+  --amber:#f59e0b;--amber2:#fbbf24;--abg:rgba(245,158,11,.08);
+  --cyan:#22d3ee;--green:#22c55e;--orange:#f97316;
+  --purple:#a855f7;--lime:#84cc16;--red:#ef4444;--blue:#3b82f6;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body,#root{height:100%;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;line-height:1.5;overflow:hidden}
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--b2);border-radius:2px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes scanLine{0%{top:0;opacity:.9}100%{top:100%;opacity:0}}
+@keyframes pulseRing{0%{box-shadow:0 0 0 0 rgba(245,158,11,.45)}70%{box-shadow:0 0 0 8px rgba(245,158,11,0)}100%{box-shadow:0 0 0 0 rgba(245,158,11,0)}}
+@keyframes glowPulse{0%,100%{opacity:.2}50%{opacity:.55}}
+@keyframes barIn{from{width:0%}}
+.app{display:grid;grid-template-rows:50px 1fr;height:100vh}
+/* Header */
+.hdr{background:var(--surface);border-bottom:1px solid var(--b1);display:flex;align-items:center;gap:12px;padding:0 16px;position:relative;z-index:100;flex-shrink:0}
+.hdr::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(245,158,11,.3),transparent)}
+.logo{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.lbox{width:26px;height:26px;border:1.5px solid var(--amber);border-radius:6px;display:flex;align-items:center;justify-content:center;background:var(--abg)}
+.ltitle{font-family:'Syne',sans-serif;font-weight:800;font-size:14px;letter-spacing:-.02em}
+.ltitle em{color:var(--amber);font-style:normal}
+.lsub{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:.07em;text-transform:uppercase;margin-top:-1px}
+.nav{display:flex;gap:3px;flex:1;padding:0 14px}
+.nt{padding:4px 12px;border-radius:5px;font-size:12px;font-weight:500;cursor:pointer;border:1px solid transparent;transition:all .15s;color:var(--muted);background:transparent;font-family:'DM Sans',sans-serif}
+.nt:hover{color:var(--text);background:var(--card)}
+.nt.on{color:var(--amber);border-color:rgba(245,158,11,.25);background:var(--abg)}
+.sbadge{display:flex;align-items:center;gap:5px;padding:3px 9px;border-radius:20px;border:1px solid var(--b1);font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);flex-shrink:0}
+.sdot{width:5px;height:5px;border-radius:50%;background:var(--green);animation:pulseRing 2s infinite;flex-shrink:0}
+.sdot.off{background:var(--red);animation:none}
+/* Layout */
+.main{display:grid;grid-template-columns:280px 1fr 268px;overflow:hidden;height:100%}
+/* Panels */
+.pl,.pr{background:var(--surface);display:flex;flex-direction:column;overflow:hidden}
+.pl{border-right:1px solid var(--b1)}
+.pr{border-left:1px solid var(--b1)}
+.pc{position:relative;overflow:hidden;background:var(--bg);display:flex;flex-direction:column}
+.ph{padding:10px 13px 8px;border-bottom:1px solid var(--b1);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.pt{font-family:'Syne',sans-serif;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.psc{flex:1;overflow-y:auto;padding:11px}
+/* Upload */
+.upz{border:1.5px dashed var(--b2);border-radius:10px;padding:22px 13px;text-align:center;cursor:pointer;transition:all .2s;background:var(--card)}
+.upz:hover,.upz.dov{border-color:var(--amber);background:rgba(245,158,11,.05)}
+.upi{width:34px;height:34px;margin:0 auto 7px;border:1.5px solid var(--b2);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted);transition:all .2s}
+.upz:hover .upi{border-color:var(--amber);color:var(--amber)}
+.upt{font-family:'Syne',sans-serif;font-size:12px;font-weight:700;margin-bottom:3px}
+.ups{font-size:11px;color:var(--muted)}
+.fmts{margin-top:7px;display:flex;gap:3px;justify-content:center;flex-wrap:wrap}
+.fmt{font-family:'JetBrains Mono',monospace;font-size:9px;padding:2px 5px;border:1px solid var(--b1);border-radius:3px;color:var(--subtle)}
+/* Sliders */
+.sg{margin-top:11px}
+.sl{font-size:11px;font-weight:500;color:var(--muted);margin-bottom:5px;display:flex;justify-content:space-between}
+.sl span{font-family:'JetBrains Mono',monospace;color:var(--amber);font-size:10px}
+input[type=range]{width:100%;height:2px;background:var(--b2);border-radius:1px;outline:none;-webkit-appearance:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;border-radius:50%;background:var(--amber);border:2px solid var(--surface);box-shadow:0 0 5px rgba(245,158,11,.4)}
+/* Class toggles */
+.clist{display:flex;flex-direction:column;gap:5px;margin-top:9px}
+.ci{display:flex;align-items:center;gap:7px;padding:5px 7px;border-radius:6px;border:1px solid transparent;cursor:pointer;transition:all .15s}
+.ci:hover{background:var(--card);border-color:var(--b1)}
+.cdot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.cn{font-size:12px;font-weight:500;flex:1}
+.ctog{width:26px;height:13px;border-radius:7px;background:var(--b2);position:relative;transition:background .15s;cursor:pointer;flex-shrink:0}
+.ctog.on{background:var(--amber)}
+.ctog::after{content:'';position:absolute;top:2px;left:2px;width:9px;height:9px;border-radius:50%;background:#fff;transition:transform .15s}
+.ctog.on::after{transform:translateX(13px)}
+/* Toolbar */
+.vtb{display:flex;align-items:center;gap:6px;padding:6px 11px;border-bottom:1px solid var(--b1);background:var(--surface);flex-shrink:0;min-height:38px}
+.tbtn{padding:4px 9px;border-radius:5px;font-size:11px;font-weight:500;cursor:pointer;transition:all .15s;border:1px solid var(--b1);background:transparent;color:var(--muted);font-family:'DM Sans',sans-serif;display:flex;align-items:center;gap:4px;white-space:nowrap}
+.tbtn:hover{color:var(--text);border-color:var(--b2);background:var(--card)}
+.tbtn.on{color:var(--amber);border-color:rgba(245,158,11,.3);background:var(--abg)}
+.tbtn.pri{background:var(--amber);color:#000;border-color:var(--amber);font-weight:600}
+.tbtn.pri:hover{background:var(--amber2)}
+.tbtn:disabled{opacity:.35;cursor:not-allowed;pointer-events:none}
+.mpills{display:flex;gap:2px;background:var(--card);border:1px solid var(--b1);border-radius:6px;padding:2px}
+.mpill{padding:3px 9px;border-radius:4px;font-size:11px;font-weight:500;cursor:pointer;transition:all .15s;color:var(--muted);background:transparent;border:none;font-family:'DM Sans',sans-serif}
+.mpill.on{background:var(--amber);color:#000}
+.mpill:disabled{opacity:.3;pointer-events:none}
+/* Viewer */
+.vc{flex:1;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.egrid{position:absolute;inset:0;background-image:linear-gradient(var(--b1) 1px,transparent 1px),linear-gradient(90deg,var(--b1) 1px,transparent 1px);background-size:40px 40px;opacity:.25}
+.estate{display:flex;flex-direction:column;align-items:center;gap:9px;color:var(--muted);animation:fadeUp .4s ease;position:relative}
+.eicon{width:58px;height:58px;border:1.5px solid var(--b2);border-radius:13px;display:flex;align-items:center;justify-content:center;background:var(--card);position:relative}
+.eicon::before{content:'';position:absolute;inset:-8px;border:1px solid rgba(245,158,11,.1);border-radius:21px;animation:glowPulse 2.5s infinite}
+.etitle{font-family:'Syne',sans-serif;font-size:15px;font-weight:700;color:var(--text)}
+.scan-wrap{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.scan-line{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--amber),transparent);animation:scanLine 1.8s ease-out forwards}
+.lov{position:absolute;inset:0;background:rgba(8,11,16,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;z-index:50;backdrop-filter:blur(4px)}
+.lsp{width:34px;height:34px;border:2px solid var(--b2);border-top-color:var(--amber);border-radius:50%;animation:spin .75s linear infinite}
+.ltxt{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted)}
+.lstep{font-size:10px;color:var(--subtle);font-family:'JetBrains Mono',monospace}
+.coord{position:absolute;bottom:7px;left:7px;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);background:rgba(8,11,16,.7);padding:3px 7px;border-radius:4px;border:1px solid var(--b1);pointer-events:none}
+/* Right panel */
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:9px}
+.scard{background:var(--card);border:1px solid var(--b1);border-radius:8px;padding:9px 11px}
+.slabel{font-size:10px;color:var(--muted);margin-bottom:1px}
+.sval{font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:500;color:var(--amber);line-height:1.2}
+.ssub{font-size:9px;color:var(--muted)}
+.dcard{background:var(--card);border:1px solid var(--b1);border-radius:9px;padding:10px;margin-bottom:7px;animation:fadeUp .3s ease;transition:border-color .2s}
+.dcard:hover{border-color:var(--b2)}
+.dhdr{display:flex;align-items:center;gap:7px;margin-bottom:8px}
+.dico{width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+.dname{font-family:'Syne',sans-serif;font-size:11px;font-weight:700;text-transform:capitalize}
+.drow{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px}
+.dkey{font-size:10px;color:var(--muted)}
+.dv{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:500;color:var(--text)}
+.dbar{height:3px;background:var(--b1);border-radius:2px;margin-top:7px;overflow:hidden}
+.dbarfill{height:100%;border-radius:2px;transition:width .9s cubic-bezier(.34,1.56,.64,1);animation:barIn .9s ease}
+.tbadge{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--green);padding:2px 7px;border:1px solid rgba(34,197,94,.2);border-radius:4px;background:rgba(34,197,94,.06)}
+.exprow{display:flex;gap:5px;padding:9px 11px;border-top:1px solid var(--b1);flex-shrink:0}
+.ebtn{flex:1;padding:6px;border-radius:6px;font-size:11px;font-weight:500;cursor:pointer;transition:all .15s;border:1px solid var(--b1);background:transparent;color:var(--muted);font-family:'DM Sans',sans-serif;text-align:center}
+.ebtn:hover:not(:disabled){color:var(--text);border-color:var(--b2);background:var(--card)}
+.ebtn.hi{background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.3);color:var(--amber)}
+.ebtn.hi:hover:not(:disabled){background:rgba(245,158,11,.18)}
+.ebtn:disabled{opacity:.3;cursor:not-allowed}
+/* DIGIT */
+.dp{background:var(--card2);border:1px solid var(--b1);border-radius:9px;padding:11px;margin-top:8px}
+.dph{display:flex;align-items:center;gap:7px;margin-bottom:9px}
+.dplogo{width:22px;height:22px;border-radius:5px;background:rgba(59,130,246,.15);border:1px solid rgba(59,130,246,.3);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:var(--blue);font-family:'JetBrains Mono',monospace;flex-shrink:0}
+.dptitle{font-family:'Syne',sans-serif;font-size:11px;font-weight:700}
+.dpsub{font-size:10px;color:var(--muted)}
+.dplabel{font-size:10px;color:var(--muted);margin-bottom:3px}
+.dpinput{width:100%;background:var(--surface);border:1px solid var(--b1);border-radius:5px;padding:5px 8px;font-size:11px;color:var(--text);font-family:'JetBrains Mono',monospace;outline:none;transition:border-color .15s}
+.dpinput:focus{border-color:var(--blue)}
+.dpbtn{width:100%;padding:6px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;transition:all .15s;border:1px solid rgba(59,130,246,.3);background:rgba(59,130,246,.1);color:var(--blue);font-family:'DM Sans',sans-serif;margin-top:8px}
+.dpbtn:hover:not(:disabled){background:rgba(59,130,246,.2)}
+.dpbtn:disabled{opacity:.35;cursor:not-allowed}
+.dpres{font-family:'JetBrains Mono',monospace;font-size:10px;padding:6px 8px;border-radius:5px;margin-top:7px;animation:fadeUp .3s ease}
+.dpres.ok{background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.2);color:var(--green)}
+.dpres.err{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);color:var(--red)}
+/* Change detection */
+.cslot{border:1.5px dashed var(--b2);border-radius:8px;padding:13px;text-align:center;cursor:pointer;background:var(--card);transition:all .2s;font-size:11px;color:var(--muted)}
+.cslot:hover{border-color:var(--amber);color:var(--text)}
+.cslot.filled{border-style:solid;border-color:var(--green);color:var(--green)}
+.clgnd{position:absolute;top:8px;right:8px;background:rgba(8,11,16,.87);border:1px solid var(--b1);border-radius:8px;padding:9px 12px;font-size:11px;backdrop-filter:blur(4px)}
+/* About */
+.aw{padding:16px;animation:fadeUp .3s ease}
+.as{margin-bottom:18px}
+.ah{font-family:'Syne',sans-serif;font-size:13px;font-weight:700;color:var(--amber);margin-bottom:8px}
+.ap{font-size:12px;color:var(--muted);line-height:1.7}
+.atable{width:100%;border-collapse:collapse;font-size:11px;margin-top:7px}
+.atable th{text-align:left;padding:5px 8px;color:var(--muted);font-weight:500;border-bottom:1px solid var(--b1);font-family:'Syne',sans-serif;font-size:10px;letter-spacing:.05em;text-transform:uppercase}
+.atable td{padding:6px 8px;border-bottom:1px solid rgba(30,42,56,.4);color:var(--text)}
+.atable td:first-child{color:var(--amber);font-family:'JetBrains Mono',monospace;font-size:10px}
+.cpill{display:inline-block;padding:2px 7px;border-radius:10px;font-size:10px;font-weight:500;font-family:'JetBrains Mono',monospace}
+/* Toast */
+.toast{position:fixed;bottom:16px;right:16px;background:var(--card);border:1px solid var(--b2);border-radius:8px;padding:8px 13px;font-size:12px;z-index:999;animation:fadeUp .3s ease;box-shadow:0 8px 28px rgba(0,0,0,.45);display:flex;align-items:center;gap:7px}
+.toast.ok{border-color:rgba(34,197,94,.3)}
+.toast.err{border-color:rgba(239,68,68,.3)}
+/* Change files divider in left panel */
+.divrow{margin:11px -11px 0;padding:8px 11px 0;border-top:1px solid var(--b1);display:flex;align-items:center;justify-content:space-between}
+</style>
+</head>
+<body><div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useRef,useCallback}=React;
+const API="http://localhost:8000/api";
+
+const CLS=[
+  {id:1,key:"building",  label:"Buildings", color:"#f97316",icon:"🏢",bg:"rgba(249,115,22,.12)"},
+  {id:2,key:"water",     label:"Water",      color:"#22d3ee",icon:"💧",bg:"rgba(34,211,238,.12)"},
+  {id:3,key:"vegetation",label:"Vegetation", color:"#22c55e",icon:"🌳",bg:"rgba(34,197,94,.12)"},
+  {id:4,key:"park",      label:"Parks",      color:"#84cc16",icon:"🌿",bg:"rgba(132,204,22,.12)"},
+  {id:5,key:"vehicle",   label:"Vehicles",   color:"#a855f7",icon:"🚗",bg:"rgba(168,85,247,.12)"},
+  {id:6,key:"road",      label:"Roads",      color:"#eab308",icon:"🛣️", bg:"rgba(234,179,8,.12)"},
+];
+const fmtArea=m=>m>=1e6?(m/1e6).toFixed(2)+" km²":m>=1e4?(m/1e4).toFixed(2)+" ha":m.toFixed(0)+" m²";
+const fmtN=n=>n.toLocaleString();
+
+function Toast({msg,type,onClose}){
+  useEffect(()=>{const t=setTimeout(onClose,3500);return()=>clearTimeout(t)},[]);
+  return <div className={`toast ${type}`}><span>{type==="ok"?"✓":"✗"}</span>{msg}</div>;
+}
+
+function UpZone({onFile}){
+  const [drag,setDrag]=useState(false);
+  const ref=useRef();
+  const handle=f=>{if(f)onFile(f)};
+  return(
+    <div className={`upz ${drag?"dov":""}`} onClick={()=>ref.current.click()}
+      onDragOver={e=>{e.preventDefault();setDrag(true)}}
+      onDragLeave={()=>setDrag(false)}
+      onDrop={e=>{e.preventDefault();setDrag(false);handle(e.dataTransfer.files[0])}}>
+      <input ref={ref} type="file" style={{display:"none"}} accept=".jpg,.jpeg,.png,.tif,.tiff"
+        onChange={e=>handle(e.target.files[0])}/>
+      <div className="upi">
+        <svg viewBox="0 0 20 20" fill="currentColor" width="15" height="15">
+          <path d="M16.88 9.1A4 4 0 0 1 16 17H5a5 5 0 0 1-1-9.9V7a3 3 0 0 1 4.52-2.59A4.98 4.98 0 0 1 17 8c0 .38-.04.74-.12 1.1z"/>
+        </svg>
+      </div>
+      <div className="upt">Drop satellite image</div>
+      <div className="ups">or click to browse</div>
+      <div className="fmts">{["JPG","PNG","TIFF","GeoTIFF"].map(f=><span key={f} className="fmt">{f}</span>)}</div>
+    </div>
+  );
+}
+
+function DigitPanel({summary}){
+  const [tenant,setTenant]=useState("pb.amritsar");
+  const [pushing,setPushing]=useState(false);
+  const [res,setRes]=useState(null);
+  const hasData=Object.keys(summary).length>0;
+
+  const push=async()=>{
+    setPushing(true);setRes(null);
+    try{
+      const r=await fetch(`${API}/digit/push`,{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({tenant_id:tenant,summary}),
+      });
+      const d=await r.json();
+      setRes(r.ok
+        ?{ok:true,msg:`✓ Pushed ${d.pushed_count} asset records to DIGIT registry`}
+        :{ok:false,msg:`✗ ${d.detail||"Push failed"}`});
+    }catch(e){setRes({ok:false,msg:`✗ API unreachable`});}
+    finally{setPushing(false);}
+  };
+
+  return(
+    <div className="dp">
+      <div className="dph">
+        <div className="dplogo">D</div>
+        <div><div className="dptitle">DIGIT Urban Registry</div>
+             <div className="dpsub">Push assets to eGov DIGIT platform</div></div>
+      </div>
+      <div className="dplabel">Tenant ID</div>
+      <input className="dpinput" value={tenant} onChange={e=>setTenant(e.target.value)} placeholder="pb.amritsar"/>
+      <button className="dpbtn" onClick={push} disabled={!hasData||pushing}>
+        {pushing?"Pushing assets...":"↑ Push to DIGIT Registry"}
+      </button>
+      {res&&<div className={`dpres ${res.ok?"ok":"err"}`}>{res.msg}</div>}
+    </div>
+  );
+}
+
+function StatCard({cls,data,maxCov}){
+  const pct=Math.min((data.coverage_pct/Math.max(maxCov,1))*100,100);
+  return(
+    <div className="dcard">
+      <div className="dhdr">
+        <div className="dico" style={{background:cls.bg}}><span>{cls.icon}</span></div>
+        <div className="dname" style={{color:cls.color}}>{cls.label}</div>
+      </div>
+      <div className="drow"><span className="dkey">Instances</span><span className="dv">{fmtN(data.count)}</span></div>
+      <div className="drow"><span className="dkey">Total Area</span><span className="dv">{fmtArea(data.total_area_m2)}</span></div>
+      <div className="drow"><span className="dkey">Avg Size</span><span className="dv">{fmtArea(data.avg_area_m2)}</span></div>
+      <div className="drow"><span className="dkey">Coverage</span><span className="dv">{data.coverage_pct.toFixed(1)}%</span></div>
+      <div className="dbar"><div className="dbarfill" style={{width:`${pct}%`,background:cls.color}}/></div>
+    </div>
+  );
+}
+
+function RightPanel({summary,geojson,procMs,onDl,chgRes}){
+  const entries=Object.entries(summary);
+  const totalCnt=entries.reduce((a,[,d])=>a+d.count,0);
+  const totalArea=entries.reduce((a,[,d])=>a+d.total_area_m2,0);
+  const maxCov=Math.max(...entries.map(([,d])=>d.coverage_pct),1);
+  const hasData=entries.length>0;
+  const hasChg=chgRes&&(Object.keys(chgRes.new_assets||{}).length||Object.keys(chgRes.removed_assets||{}).length);
+
+  return(
+    <div className="pr">
+      <div className="ph">
+        <span className="pt">Detection Results</span>
+        {procMs&&<span className="tbadge">{procMs}ms</span>}
+      </div>
+      <div className="psc">
+        {!hasData&&!hasChg?(
+          <div style={{color:"var(--muted)",fontSize:12,textAlign:"center",padding:"26px 12px"}}>
+            <div style={{fontSize:26,marginBottom:7}}>📊</div>
+            <div style={{fontFamily:"'Syne',sans-serif",fontWeight:700,color:"var(--text)",marginBottom:3}}>No Results Yet</div>
+            Upload an image and run detection
+          </div>
+        ):<>
+          {hasData&&(
+            <div className="sgrid">
+              <div className="scard"><div className="slabel">Total Assets</div><div className="sval">{fmtN(totalCnt)}</div><div className="ssub">{entries.length} classes</div></div>
+              <div className="scard"><div className="slabel">Mapped Area</div><div className="sval">{fmtArea(totalArea)}</div><div className="ssub">all classes</div></div>
+            </div>
+          )}
+          {hasChg&&(
+            <div style={{marginBottom:9,background:"var(--card)",border:"1px solid var(--b1)",borderRadius:8,padding:"9px 11px"}}>
+              <div style={{fontFamily:"'Syne',sans-serif",fontSize:11,fontWeight:700,marginBottom:6}}>
+                Change Summary — {chgRes.changed_pct.toFixed(1)}% changed
+              </div>
+              {Object.entries(chgRes.new_assets||{}).map(([k,v])=>(
+                <div key={k} className="drow" style={{padding:"3px 0",borderBottom:"1px solid rgba(30,42,56,.4)"}}>
+                  <span style={{fontSize:11,color:"var(--green)"}}>+ {k}</span>
+                  <span className="dv">+{v} new</span>
+                </div>
+              ))}
+              {Object.entries(chgRes.removed_assets||{}).map(([k,v])=>(
+                <div key={k} className="drow" style={{padding:"3px 0",borderBottom:"1px solid rgba(30,42,56,.4)"}}>
+                  <span style={{fontSize:11,color:"var(--red)"}}>− {k}</span>
+                  <span className="dv">−{v} removed</span>
+                </div>
+              ))}
+            </div>
+          )}
+          {CLS.map(cls=>{const d=summary[cls.key];if(!d)return null;return<StatCard key={cls.key} cls={cls} data={d} maxCov={maxCov}/>;}) }
+          <DigitPanel summary={summary}/>
+        </>}
+      </div>
+      <div className="exprow">
+        <button className="ebtn hi" disabled={!geojson} onClick={()=>onDl("geojson")}>GeoJSON</button>
+        <button className="ebtn"    disabled={!hasData}  onClick={()=>onDl("csv")}>CSV</button>
+        <button className="ebtn"    disabled={!hasData}  onClick={()=>onDl("json")}>JSON</button>
+      </div>
+    </div>
+  );
+}
+
+function AboutContent(){
+  const stack=[["Model","SegFormer-B2 · 25M params"],["Datasets","SpaceNet · INRIA · DeepGlobe · iSAID"],["Framework","PyTorch + HuggingFace Transformers"],["Backend","FastAPI + sliding-window inference"],["Frontend","React 18 · zero build step"],["Export","GeoJSON · CSV · JSON · DIGIT API"]];
+  return(
+    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",height:"100%",overflow:"auto"}}>
+      <div style={{borderRight:"1px solid var(--b1)",padding:16,overflow:"auto"}}>
+        <div className="as"><div className="ah">🛰️ System Overview</div>
+          <div className="ap">UrbanEye is an AI-powered urban asset detection system. It processes satellite and drone imagery to automatically identify 6+ categories of urban infrastructure, outputting geo-referenced metadata ready for DIGIT Urban Asset Registry ingestion.</div>
+        </div>
+        <div className="as"><div className="ah">⚙️ Tech Stack</div>
+          <table className="atable"><thead><tr><th>Layer</th><th>Technology</th></tr></thead>
+            <tbody>{stack.map(([k,v])=><tr key={k}><td>{k}</td><td style={{color:"var(--muted)"}}>{v}</td></tr>)}</tbody>
+          </table>
+        </div>
+        <div className="as"><div className="ah">📡 Asset Classes</div>
+          <div style={{display:"flex",flexWrap:"wrap",gap:5,marginTop:4}}>
+            {CLS.map(c=><span key={c.id} className="cpill" style={{background:c.bg,color:c.color,border:`1px solid ${c.color}30`}}>{c.icon} {c.label}</span>)}
+          </div>
+        </div>
+      </div>
+      <div style={{padding:16,overflow:"auto"}}>
+        <div className="as"><div className="ah">🏗️ Architecture</div>
+          <div style={{background:"var(--card)",border:"1px solid var(--b1)",borderRadius:8,padding:11,fontFamily:"'JetBrains Mono',monospace",fontSize:10,color:"var(--muted)",lineHeight:1.9}}>
+            <div style={{color:"var(--amber)"}}>Input Image (any resolution)</div>
+            <div>  → Sliding window tiling (512×512, stride 384)</div>
+            <div style={{color:"var(--purple)"}}>  → SegFormer-B2 Mix Transformer encoder</div>
+            <div>  → All-MLP decoder → softmax (7 classes)</div>
+            <div>  → Overlap-averaged tile reassembly</div>
+            <div>  → Connected components → instance counts</div>
+            <div style={{color:"var(--green)"}}>  → GeoJSON + area metadata + DIGIT push</div>
+          </div>
+        </div>
+        <div className="as"><div className="ah">🚀 Quick Start</div>
+          <div style={{background:"var(--card)",border:"1px solid var(--b1)",borderRadius:8,padding:11,fontFamily:"'JetBrains Mono',monospace",fontSize:10,color:"var(--muted)",lineHeight:1.9}}>
+            <div style={{color:"var(--subtle)"}}># start backend</div>
+            <div style={{color:"var(--text)"}}>cd backend && pip install -r requirements.txt</div>
+            <div style={{color:"var(--text)"}}>uvicorn main:app --reload --port 8000</div>
+            <br/>
+            <div style={{color:"var(--subtle)"}}># serve frontend (no build needed)</div>
+            <div style={{color:"var(--text)"}}>python -m http.server 3000  # open index.html</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function App(){
+  const [tab,     setTab]     = useState("detect");
+  const [file,    setFile]    = useState(null);
+  const [imgURL,  setImgURL]  = useState(null);
+  const [ovURL,   setOvURL]   = useState(null);
+  const [mskURL,  setMskURL]  = useState(null);
+  const [vm,      setVm]      = useState("original");
+  const [loading, setLoading] = useState(false);
+  const [lstep,   setLstep]   = useState("");
+  const [summary, setSummary] = useState({});
+  const [geojson, setGeojson] = useState(null);
+  const [procMs,  setProcMs]  = useState(null);
+  const [pixSz,   setPixSz]   = useState(0.5);
+  const [tileSz,  setTileSz]  = useState(512);
+  const [vis,     setVis]     = useState({});
+  const [toast,   setToast]   = useState(null);
+  const [online,  setOnline]  = useState(false);
+  const [scan,    setScan]    = useState(false);
+  const [cFiles,  setCFiles]  = useState({before:null,after:null});
+  const [chgRes,  setChgRes]  = useState(null);
+  const [coords,  setCoords]  = useState(null);
+  const bRef=useRef(),aRef=useRef();
+
+  useEffect(()=>{
+    const chk=async()=>{try{const r=await fetch(`${API}/health`,{signal:AbortSignal.timeout(3000)});setOnline(r.ok);}catch{setOnline(false);}};
+    chk();const id=setInterval(chk,10000);return()=>clearInterval(id);
+  },[]);
+
+  const toast2=(msg,type="ok")=>{setToast({msg,type});setTimeout(()=>setToast(null),3500)};
+
+  const handleFile=useCallback(f=>{
+    setFile(f);setImgURL(URL.createObjectURL(f));
+    setOvURL(null);setMskURL(null);setSummary({});
+    setGeojson(null);setProcMs(null);setChgRes(null);setVm("original");
+  },[]);
+
+  const STEPS=["Tiling image...","Running SegFormer inference...","Post-processing masks...","Computing statistics..."];
+
+  const runDetect=useCallback(async()=>{
+    if(!file)return;
+    setLoading(true);setScan(true);
+    let si=0;setLstep(STEPS[0]);
+    const sid=setInterval(()=>{si=(si+1)%STEPS.length;setLstep(STEPS[si]);},1300);
+    try{
+      const fd=new FormData();fd.append("file",file);
+      const r=await fetch(`${API}/detect?pixel_size_m=${pixSz}&tile_size=${tileSz}&stride=${Math.round(tileSz*.75)}`,{method:"POST",body:fd});
+      if(!r.ok){const e=await r.json();throw new Error(e.detail||`HTTP ${r.status}`);}
+      const d=await r.json();
+      setOvURL(`data:image/png;base64,${d.overlay_b64}`);
+      setMskURL(`data:image/png;base64,${d.mask_b64}`);
+      setSummary(d.summary||{});setGeojson(d.geojson);
+      setProcMs(Math.round(d.processing_time_ms));setVm("overlay");
+      toast2(`Detection complete — ${Object.keys(d.summary||{}).length} asset classes found`);
+    }catch(e){toast2(`Detection failed: ${e.message}`,"err");}
+    finally{clearInterval(sid);setLoading(false);setTimeout(()=>setScan(false),400);}
+  },[file,pixSz,tileSz]);
+
+  const runChange=async()=>{
+    if(!cFiles.before||!cFiles.after)return;
+    setLoading(true);setLstep("Comparing temporal images...");
+    try{
+      const fd=new FormData();fd.append("before",cFiles.before);fd.append("after",cFiles.after);
+      const r=await fetch(`${API}/change-detect`,{method:"POST",body:fd});
+      if(!r.ok)throw new Error(`HTTP ${r.status}`);
+      const d=await r.json();
+      setOvURL(`data:image/png;base64,${d.overlay_b64}`);
+      setChgRes(d);setVm("overlay");
+      toast2(`${d.changed_pct.toFixed(1)}% of area changed between images`);
+    }catch(e){toast2(`Change detection failed: ${e.message}`,"err");}
+    finally{setLoading(false);}
+  };
+
+  const download=fmt=>{
+    if(fmt==="geojson"&&geojson){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(geojson,null,2)],{type:"application/geo+json"}));a.download="urban_assets.geojson";a.click();toast2("GeoJSON downloaded");}
+    else if(fmt==="csv"){const rows=[["class","count","total_area_m2","avg_area_m2","coverage_pct"],...Object.entries(summary).map(([k,d])=>[k,d.count,d.total_area_m2,d.avg_area_m2,d.coverage_pct])];const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(",")).join("\n")],{type:"text/csv"}));a.download="urban_assets.csv";a.click();toast2("CSV downloaded");}
+    else if(fmt==="json"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({summary,processing_ms:procMs},null,2)]));a.download="detections.json";a.click();toast2("JSON downloaded");}
+  };
+
+  const dispSrc=vm==="mask"?mskURL:vm==="overlay"?ovURL:imgURL;
+
+  // ── Left panel render ──────────────────────────────────────────
+  const LeftPanel=(
+    <div className="pl">
+      <div className="ph"><span className="pt">{tab==="change"?"Change Detection":"Image Input"}</span></div>
+      <div className="psc">
+        {tab==="detect"&&<>
+          <UpZone onFile={handleFile}/>
+          <div className="sg"><div className="sl">Pixel Size (m/px)<span>{pixSz.toFixed(1)}m</span></div>
+            <input type="range" min=".1" max="2" step=".1" value={pixSz} onChange={e=>setPixSz(parseFloat(e.target.value))}/></div>
+          <div className="sg"><div className="sl">Tile Size<span>{tileSz}px</span></div>
+            <input type="range" min="256" max="1024" step="128" value={tileSz} onChange={e=>setTileSz(parseInt(e.target.value))}/></div>
+          <div className="divrow"><span className="pt">Layer Visibility</span></div>
+          <div className="clist">
+            {CLS.map(c=>(
+              <div key={c.id} className="ci">
+                <div className="cdot" style={{background:c.color}}/>
+                <span className="cn">{c.label}</span>
+                <div className={`ctog ${vis[c.key]!==false?"on":""}`} onClick={()=>setVis(v=>({...v,[c.key]:v[c.key]===false?true:false}))}/>
+              </div>
+            ))}
+          </div>
+        </>}
+        {tab==="change"&&<>
+          <p style={{fontSize:11,color:"var(--muted)",lineHeight:1.65,marginBottom:8}}>Upload two images of the same area captured at different times. Green=new assets, Red=removed.</p>
+          <div style={{display:"flex",flexDirection:"column",gap:7}}>
+            <div className={`cslot ${cFiles.before?"filled":""}`} onClick={()=>bRef.current.click()}>
+              <input ref={bRef} type="file" style={{display:"none"}} accept="image/*" onChange={e=>setCFiles(p=>({...p,before:e.target.files[0]}))}/>
+              {cFiles.before?`✓ Before: ${cFiles.before.name}`:"📅 Upload BEFORE image"}
+            </div>
+            <div className={`cslot ${cFiles.after?"filled":""}`} onClick={()=>aRef.current.click()}>
+              <input ref={aRef} type="file" style={{display:"none"}} accept="image/*" onChange={e=>setCFiles(p=>({...p,after:e.target.files[0]}))}/>
+              {cFiles.after?`✓ After: ${cFiles.after.name}`:"📅 Upload AFTER image"}
+            </div>
+          </div>
+        </>}
+      </div>
+      {/* ✅ FIXED: was disabled={!hasResult||loading} → now disabled={!imgURL||loading} */}
+      {tab==="detect"&&(
+        <div style={{padding:"9px 11px",borderTop:"1px solid var(--b1)",flexShrink:0}}>
+          <button className="tbtn pri" style={{width:"100%",justifyContent:"center"}}
+            disabled={!imgURL||loading} onClick={runDetect}>
+            {loading?<><div className="lsp" style={{width:12,height:12,borderWidth:2,marginRight:6}}/>Analyzing...</>:"▶  Run Detection"}
+          </button>
+        </div>
+      )}
+      {tab==="change"&&(
+        <div style={{padding:"9px 11px",borderTop:"1px solid var(--b1)",flexShrink:0}}>
+          <button className="tbtn pri" style={{width:"100%",justifyContent:"center"}}
+            disabled={!cFiles.before||!cFiles.after||loading} onClick={runChange}>
+            {loading?"Comparing...":"⟳  Detect Changes"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
+  return(
+    <div className="app">
+      <header className="hdr">
+        <div className="logo">
+          <div className="lbox">
+            <svg viewBox="0 0 16 16" fill="none" width="12" height="12">
+              <circle cx="8" cy="8" r="5" stroke="#f59e0b" strokeWidth="1.5"/>
+              <circle cx="8" cy="8" r="2" fill="#f59e0b"/>
+              {[[8,1,8,4],[8,12,8,15],[1,8,4,8],[12,8,15,8]].map(([x1,y1,x2,y2],i)=>
+                <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#f59e0b" strokeWidth="1.5" strokeLinecap="round"/>)}
+            </svg>
+          </div>
+          <div><div className="ltitle">Urban<em>Eye</em></div><div className="lsub">AI Infrastructure Detection</div></div>
+        </div>
+        <nav className="nav">
+          {[["detect","Detection"],["change","Change Detection"],["about","About"]].map(([t,l])=>(
+            <button key={t} className={`nt ${tab===t?"on":""}`} onClick={()=>setTab(t)}>{l}</button>
+          ))}
+        </nav>
+        <div className="sbadge"><div className={`sdot ${online?"":"off"}`}/><span>{online?"API Online":"API Offline"}</span></div>
+      </header>
+
+      {tab==="about"?(
+        <div style={{height:"100%",overflow:"hidden"}}><AboutContent/></div>
+      ):(
+        <div className="main">
+          {LeftPanel}
+          <div className="pc">
+            <div className="vtb">
+              <div className="mpills">
+                {["original","overlay","mask"].map(m=>(
+                  <button key={m} className={`mpill ${vm===m?"on":""}`}
+                    onClick={()=>setVm(m)} disabled={m!=="original"&&!ovURL}>
+                    {m.charAt(0).toUpperCase()+m.slice(1)}
+                  </button>
+                ))}
+              </div>
+              {file&&<span style={{fontSize:10,color:"var(--muted)",fontFamily:"'JetBrains Mono',monospace",marginLeft:4,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",maxWidth:160}}>{file.name}</span>}
+              <div style={{marginLeft:"auto",display:"flex",gap:5}}>
+                {imgURL&&!ovURL&&<button className="tbtn pri" onClick={runDetect} disabled={loading}>{loading?"Running...":"▶ Detect"}</button>}
+                {geojson&&<button className="tbtn" onClick={()=>download("geojson")}>↓ GeoJSON</button>}
+              </div>
+            </div>
+            <div className="vc"
+              onMouseMove={e=>{const r=e.currentTarget.getBoundingClientRect();setCoords({x:Math.round(e.clientX-r.left),y:Math.round(e.clientY-r.top)});}}
+              onMouseLeave={()=>setCoords(null)}>
+              {!imgURL?(
+                <><div className="egrid"/>
+                  <div className="estate">
+                    <div className="eicon">
+                      <svg viewBox="0 0 32 32" fill="none" width="24" height="24">
+                        <rect x="2" y="6" width="28" height="20" rx="3" stroke="#f59e0b" strokeWidth="1.5"/>
+                        <circle cx="11" cy="13" r="3" stroke="#f59e0b" strokeWidth="1.5"/>
+                        <path d="M2 22l8-7 6 5 5-4 9 6" stroke="#f59e0b" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                      </svg>
+                    </div>
+                    <div className="etitle">No Image Loaded</div>
+                    <div style={{fontSize:12,color:"var(--muted)"}}>Upload a satellite or drone image to begin</div>
+                    <div style={{fontSize:10,color:"var(--muted)",fontFamily:"'JetBrains Mono',monospace",padding:"3px 10px",background:"var(--card)",borderRadius:5,border:"1px solid var(--b1)"}}>supports images up to 200 MB</div>
+                  </div>
+                </>
+              ):(
+                <div style={{position:"relative",maxWidth:"100%",maxHeight:"100%",display:"flex",alignItems:"center",justifyContent:"center"}}>
+                  {dispSrc&&<img key={dispSrc} src={dispSrc} alt="view" style={{maxWidth:"100%",maxHeight:"100%",objectFit:"contain",display:"block",animation:"fadeUp .2s ease"}}/>}
+                  {scan&&<div className="scan-wrap"><div className="scan-line"/></div>}
+                </div>
+              )}
+              {loading&&(
+                <div className="lov"><div className="lsp"/><div className="ltxt">Processing Image</div><div className="lstep">{lstep}</div></div>
+              )}
+              {chgRes&&(
+                <div className="clgnd">
+                  <div style={{fontFamily:"'Syne',sans-serif",fontWeight:700,marginBottom:6,fontSize:11}}>Change Map</div>
+                  <div style={{display:"flex",alignItems:"center",gap:7,marginBottom:4}}>
+                    <div style={{width:9,height:9,borderRadius:2,background:"#00ff50",flexShrink:0}}/><span style={{color:"var(--muted)",fontSize:10}}>New assets</span>
+                  </div>
+                  <div style={{display:"flex",alignItems:"center",gap:7,marginBottom:6}}>
+                    <div style={{width:9,height:9,borderRadius:2,background:"#ff3232",flexShrink:0}}/><span style={{color:"var(--muted)",fontSize:10}}>Removed</span>
+                  </div>
+                  <div style={{fontFamily:"'JetBrains Mono',monospace",color:"var(--amber)",fontSize:11}}>{chgRes.changed_pct.toFixed(1)}% changed</div>
+                </div>
+              )}
+              {coords&&<div className="coord">x:{coords.x} y:{coords.y}</div>}
+            </div>
+          </div>
+          <RightPanel summary={summary} geojson={geojson} procMs={procMs} onDl={download} chgRes={chgRes}/>
+        </div>
+      )}
+      {toast&&<Toast msg={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
